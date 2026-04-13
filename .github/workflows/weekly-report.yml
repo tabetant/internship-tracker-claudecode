@@ -1,0 +1,55 @@
+name: Weekly Application Report
+
+on:
+  schedule:
+    # Every Monday at 8:00 AM EST (13:00 UTC)
+    - cron: "0 13 * * 1"
+  workflow_dispatch: {}
+
+jobs:
+  report:
+    name: Generate Weekly Report
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Pipeline stats
+        env:
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          # Tracker CLI doesn't need Anthropic or Gmail
+          ANTHROPIC_API_KEY: "placeholder"
+        run: python -m tracker.cli stats
+
+      - name: Follow-up reminders
+        env:
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          ANTHROPIC_API_KEY: "placeholder"
+        run: python -m tracker.cli followup --days 7
+
+      - name: Write summary
+        env:
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          ANTHROPIC_API_KEY: "placeholder"
+        run: |
+          echo "## Weekly Internship Report — $(date +%Y-%m-%d)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Pipeline Stats" >> $GITHUB_STEP_SUMMARY
+          python -m tracker.cli stats 2>&1 >> $GITHUB_STEP_SUMMARY || true
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Follow-Up Needed" >> $GITHUB_STEP_SUMMARY
+          python -m tracker.cli followup --days 7 2>&1 >> $GITHUB_STEP_SUMMARY || true

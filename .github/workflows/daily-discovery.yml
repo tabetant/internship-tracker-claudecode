@@ -1,0 +1,101 @@
+name: Daily Internship Discovery
+
+on:
+  schedule:
+    # 7:00 AM EST every day (12:00 UTC)
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: "Comma-separated sources to run (leave blank for all)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Dry run (no DB writes)"
+        type: boolean
+        default: false
+
+jobs:
+  discover:
+    name: Scrape → Filter → Generate Outreach
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium --with-deps
+
+      - name: Run scrapers
+        env:
+          ANTHROPIC_API_KEY:      ${{ secrets.ANTHROPIC_API_KEY }}
+          SUPABASE_URL:           ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY:   ${{ secrets.SUPABASE_SERVICE_KEY }}
+          YOUR_NAME:              ${{ secrets.YOUR_NAME }}
+          YOUR_EMAIL:             ${{ secrets.YOUR_EMAIL }}
+          YOUR_SCHOOL:            ${{ secrets.YOUR_SCHOOL }}
+          YOUR_PROGRAM:           ${{ secrets.YOUR_PROGRAM }}
+          YOUR_GRAD_YEAR:         ${{ secrets.YOUR_GRAD_YEAR }}
+          YOUR_BIO:               ${{ secrets.YOUR_BIO }}
+          EXTRA_GREENHOUSE_URLS:  ${{ secrets.EXTRA_GREENHOUSE_URLS }}
+          EXTRA_LEVER_URLS:       ${{ secrets.EXTRA_LEVER_URLS }}
+          EXTRA_WORKDAY_URLS:     ${{ secrets.EXTRA_WORKDAY_URLS }}
+        run: |
+          ARGS=""
+          if [ -n "${{ github.event.inputs.sources }}" ]; then
+            ARGS="--source ${{ github.event.inputs.sources }}"
+          fi
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          python -m scraper.runner $ARGS
+
+      - name: Run AI filter
+        env:
+          ANTHROPIC_API_KEY:    ${{ secrets.ANTHROPIC_API_KEY }}
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          YOUR_NAME:            ${{ secrets.YOUR_NAME }}
+          YOUR_SCHOOL:          ${{ secrets.YOUR_SCHOOL }}
+          YOUR_PROGRAM:         ${{ secrets.YOUR_PROGRAM }}
+        run: |
+          DRY=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            DRY="--dry-run"
+          fi
+          python -m filter.ai_filter --limit 200 $DRY
+
+      - name: Generate outreach messages
+        env:
+          ANTHROPIC_API_KEY:    ${{ secrets.ANTHROPIC_API_KEY }}
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          YOUR_NAME:            ${{ secrets.YOUR_NAME }}
+          YOUR_EMAIL:           ${{ secrets.YOUR_EMAIL }}
+          YOUR_SCHOOL:          ${{ secrets.YOUR_SCHOOL }}
+          YOUR_PROGRAM:         ${{ secrets.YOUR_PROGRAM }}
+          YOUR_GRAD_YEAR:       ${{ secrets.YOUR_GRAD_YEAR }}
+          YOUR_BIO:             ${{ secrets.YOUR_BIO }}
+        run: |
+          DRY=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            DRY="--dry-run"
+          fi
+          python -m outreach.generator --limit 50 $DRY
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "## Discovery Run Complete" >> $GITHUB_STEP_SUMMARY
+          echo "Date: $(date -u)" >> $GITHUB_STEP_SUMMARY
+          echo "Dry run: ${{ github.event.inputs.dry_run || 'false' }}" >> $GITHUB_STEP_SUMMARY
