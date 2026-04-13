@@ -23,20 +23,19 @@ from config.settings import EXTRA_WORKDAY_URLS
 
 logger = logging.getLogger(__name__)
 
-# Well-known companies on Workday that hire interns
+# Canadian banks & large employers on Workday that hire interns
 DEFAULT_WORKDAY_URLS = [
-    "https://amazon.jobs/en/search?base_query=intern+software&loc_query=Canada",  # Amazon uses own ATS but similar
-    "https://rogers.wd3.myworkdayjobs.com/en-US/Rogers_External",
     "https://rbc.wd3.myworkdayjobs.com/en-US/RBC_Careers",
     "https://td.wd3.myworkdayjobs.com/en-US/TD_Bank_Careers",
     "https://bmo.wd3.myworkdayjobs.com/en-US/External",
+    "https://cibc.wd3.myworkdayjobs.com/en-US/CIBC_Careers",
+    "https://scotiabank.wd3.myworkdayjobs.com/en-US/Scotiabank_Careers",
+    "https://rogers.wd3.myworkdayjobs.com/en-US/Rogers_External",
+    "https://bell.wd3.myworkdayjobs.com/en-US/Bell_Careers",
     "https://sunlife.wd3.myworkdayjobs.com/en-US/Sunlife",
-    "https://deloitte.wd1.myworkdayjobs.com/en-US/DeloitteUSCareers",
-    "https://mckinsey.wd1.myworkdayjobs.com/en-US/McKinseyAndCompany",
-    "https://bcg.wd3.myworkdayjobs.com/en-US/BCG_Careers",
-    "https://oracle.wd1.myworkdayjobs.com/en-US/OracleCareers",
-    "https://sap.wd3.myworkdayjobs.com/en-US/SAP_Ext_BFL",
+    "https://manulife.wd3.myworkdayjobs.com/en-US/Manulife_Careers",
     "https://microsoft.wd1.myworkdayjobs.com/en-US/Global",
+    "https://ibm.wd3.myworkdayjobs.com/en-US/IBM_Careers",
 ]
 
 INTERN_KEYWORDS = re.compile(

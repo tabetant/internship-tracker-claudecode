@@ -12,11 +12,13 @@ Scrape all three ATS platforms for engineering intern/co-op postings and return 
 
 **API endpoint:** `https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true`
 
-**Target companies:**
+**Target companies (verified 2026-04-13):**
 ```
 airbnb, stripe, figma, notion, ramp, brex, rippling, benchling, verkada,
 anduril, scale, openai, anthropic, cohere, wealthsimple, shopify, databricks,
-huggingface, lattice, linear, retool, plaid, gusto, mercury
+huggingface, lattice, linear, retool, plaid, gusto, mercury,
+coinbase, datadog, cloudflare, mongodb, rubrik, cribl, pagerduty,
+launchdarkly, mixpanel, amplitude
 ```
 
 **Steps:**
@@ -31,13 +33,12 @@ huggingface, lattice, linear, retool, plaid, gusto, mercury
 
 **API endpoint:** `https://api.lever.co/v0/postings/{slug}?mode=json&limit=200`
 
-**Target companies:**
+**Target companies (verified 2026-04-13):**
 ```
-wealthsimple, metabase, flatfile, koho, tulip-retail, integrate-ai,
-miovision, snapcommerce, ritual, duolingo, asana, mozilla, elastic,
-twilio, cloudflare, hashicorp, netlify, algolia, amplitude, heap,
-segment, launchdarkly, snyk, postman, sentry, grafana, discord, dropbox
+metabase, wealthsimple, flatfile
 ```
+
+> **Note:** Most former Lever companies (duolingo, asana, discord, dropbox, cloudflare, etc.) have migrated to Greenhouse or other ATS platforms. Only 3 slugs still return valid Lever endpoints. Re-test periodically — companies may return or new ones may appear.
 
 **Steps:**
 1. For each company slug, fetch the API endpoint
@@ -49,30 +50,47 @@ segment, launchdarkly, snyk, postman, sentry, grafana, discord, dropbox
 
 ### 3. Workday (DOM Scraping via Python)
 
-Workday has no public API. The existing scraper at `scraper/workday.py` uses Playwright.
+Workday has no public API. The existing scraper at `scraper/workday.py` uses Playwright to load each company's careers page, search for intern/co-op keywords, and extract job cards from the rendered DOM.
 
-**Target portals:**
+**Target portals (Canadian banks & large employers):**
 ```
-rogers.wd3.myworkdayjobs.com
-rbc.wd3.myworkdayjobs.com
-td.wd3.myworkdayjobs.com
-bmo.wd3.myworkdayjobs.com
-sunlife.wd3.myworkdayjobs.com
-deloitte.wd1.myworkdayjobs.com
-mckinsey.wd1.myworkdayjobs.com
-bcg.wd3.myworkdayjobs.com
-oracle.wd1.myworkdayjobs.com
-sap.wd3.myworkdayjobs.com
-microsoft.wd1.myworkdayjobs.com
+rbc.wd3.myworkdayjobs.com        — RBC
+td.wd3.myworkdayjobs.com         — TD Bank
+bmo.wd3.myworkdayjobs.com        — BMO
+cibc.wd3.myworkdayjobs.com       — CIBC
+scotiabank.wd3.myworkdayjobs.com — Scotiabank
+rogers.wd3.myworkdayjobs.com     — Rogers
+bell.wd3.myworkdayjobs.com       — Bell Canada
+sunlife.wd3.myworkdayjobs.com    — Sun Life
+manulife.wd3.myworkdayjobs.com   — Manulife
+microsoft.wd1.myworkdayjobs.com  — Microsoft
+ibm.wd3.myworkdayjobs.com        — IBM
 ```
 
-**Steps:**
-1. For Greenhouse and Lever: Use WebFetch to hit the JSON APIs directly
-2. For Workday: Fall back to running the existing Python scraper:
-   ```bash
-   cd /Users/antoinetabet/Developer/internship-tool && python -m scraper.runner --source workday --dry-run
-   ```
-3. Parse all results into the unified format
+**How to run Workday scraping:**
+
+Shell out to the Python scraper via Bash. The scraper uses Playwright (headless Chromium) and handles search, pagination, and extraction internally.
+
+```bash
+cd /Users/antoinetabet/Developer/internship-tool && python -m scraper.runner --source workday --dry-run
+```
+
+The `--dry-run` flag outputs JSON to stdout without writing to the database. Parse the output into the same unified posting format.
+
+**Failure handling:**
+
+Workday portals frequently block scrapers or time out. The Python scraper handles this per-portal (a timeout on one portal doesn't affect others). If the scraper command fails entirely:
+
+1. Log the error with the message: `"Workday scraper failed: {error}"`
+2. Set Workday results to `[]`
+3. Continue with Greenhouse and Lever results — never let Workday failures abort the pipeline
+4. Include `"workday_error": "{error message}"` in the output metadata so the coordinator can report it
+
+**Steps (complete execution order):**
+1. For Greenhouse: Use WebFetch to hit the JSON APIs directly
+2. For Lever: Use WebFetch to hit the JSON APIs directly
+3. For Workday: Shell out to the Python scraper (command above), parse stdout JSON
+4. Combine all results into a single unified JSON array
 
 ## Intern Keyword Matching
 
