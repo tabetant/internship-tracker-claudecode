@@ -24,3 +24,4 @@ Thumbs.db
 
 # PDFs (personal docs)
 *.pdf
+logs/

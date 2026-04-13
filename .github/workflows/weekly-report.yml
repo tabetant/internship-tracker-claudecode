@@ -29,22 +29,18 @@ jobs:
         env:
           SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          # Tracker CLI doesn't need Anthropic or Gmail
-          ANTHROPIC_API_KEY: "placeholder"
         run: python -m tracker.cli stats
 
       - name: Follow-up reminders
         env:
           SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          ANTHROPIC_API_KEY: "placeholder"
         run: python -m tracker.cli followup --days 7
 
       - name: Write summary
         env:
           SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          ANTHROPIC_API_KEY: "placeholder"
         run: |
           echo "## Weekly Internship Report — $(date +%Y-%m-%d)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY

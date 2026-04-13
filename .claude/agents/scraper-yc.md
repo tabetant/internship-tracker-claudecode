@@ -12,17 +12,21 @@ YC's Work at a Startup has a public-facing jobs page with filters. The existing 
 
 ### Strategy: Direct API Intercept
 
-The YC jobs page at `https://www.workatastartup.com/jobs` makes XHR requests that return JSON job listings. The key filters:
+The YC jobs page at `https://www.workatastartup.com/jobs` makes XHR requests that return JSON job listings. The `jobType=intern` URL parameter is **non-functional** (the site ignores it and returns the same full-time listings regardless), so we fetch all engineering roles and filter client-side by keyword matching.
 
+Filters applied server-side (URL params):
 - `role=eng` — engineering roles
-- `jobType=intern` — internships specifically
 - `remote=any`
+
+Filters applied client-side (after fetching):
+- Title must contain one of (case-insensitive): `intern`, `internship`, `co-op`, `coop`, `student`
 
 ### Extraction Steps
 
-1. **Fetch the page** using WebFetch with URL: `https://www.workatastartup.com/jobs?role=eng&jobType=intern&remote=any`
+1. **Fetch the page** using WebFetch with URL: `https://www.workatastartup.com/jobs?role=eng&remote=any`
 2. **Parse the response** for job listing data. YC embeds job data in the page as JSON (look for `__NEXT_DATA__` script tags or API response payloads).
-3. **Extract each posting** with these fields:
+3. **Filter by keyword**: Only keep postings where the job title matches (case-insensitive) at least one of: `intern`, `internship`, `co-op`, `coop`, `student`. Discard all others.
+4. **Extract each posting** with these fields:
    - `company`: Company name (from the company/startup object)
    - `role`: Job title
    - `url`: Full URL to the job posting (format: `https://www.workatastartup.com/jobs/{id}`)
@@ -34,7 +38,7 @@ The YC jobs page at `https://www.workatastartup.com/jobs` makes XHR requests tha
 ### Filtering Rules
 
 Only include postings that match ALL of:
-- Title contains one of: `intern`, `internship`, `co-op`, `coop`, `student`
+- Title contains one of (case-insensitive): `intern`, `internship`, `co-op`, `coop`, `student` — this is the primary filter since the server-side `jobType` parameter is broken
 - Role is technical (engineering, software, data, ML — not sales, marketing, HR, design)
 - Location is North America or Remote (exclude Europe, Asia, etc.)
 
@@ -64,7 +68,7 @@ If web fetching fails (blocked, timeout, format changed), fall back to reading t
 cd /Users/antoinetabet/Developer/internship-tool && python -m scraper.runner --source yc --dry-run
 ```
 
-Parse the dry-run output into the same JSON format.
+Parse the dry-run output into the same JSON format. Note: the Python scraper may also use the broken `jobType` filter — apply the same client-side keyword filtering to its output.
 
 ## Important Rules
 

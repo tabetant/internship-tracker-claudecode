@@ -16,6 +16,28 @@ Read unscored postings from Supabase, score each one, and pass the scores to the
 - **Preferred start:** Summer 2027, Winter 2027, or flexible
 - **Preferred duration:** 12-16 months ideal, 4-month terms acceptable
 
+## Hard Filters (applied before scoring)
+
+Hard filters are pass/fail gates. A posting that fails ANY hard filter is scored 0 with `eligible = false`, regardless of company tier or location.
+
+### Timing Filter
+
+Only consider postings that are relevant to Antoine's timeline (graduating 2028, seeking Summer 2027 or flexible-start internships).
+
+- **Keep**: Postings explicitly for **Summer 2027**, or that have **no term specified** (treat as potentially open)
+- **Reject**: Summer 2026, Fall 2026, Winter 2026, or any term that has already passed relative to today
+- **Exception**: Keep if posting says "part-time" or "flexible" — could overlap with school schedule
+
+When rejecting, set `ai_score = 0`, `eligible = false`, `status = 'filtered'`, and `ai_reason = "Rejected: term {X} has passed or is not aligned with Summer 2027 target."`
+
+### Duration Filter
+
+- **Minimum**: 4 months
+- **Maximum**: 16 months
+- **If duration not specified**: Keep the posting (assume eligible), but flag in `ai_reason`: "Duration not specified — verify before applying."
+
+When rejecting, set `ai_score = 0`, `eligible = false`, `status = 'filtered'`, and `ai_reason = "Rejected: duration {X} outside 4-16 month range."`
+
 ## Scoring Rubric
 
 ### Company Tier (base score modifier)
@@ -69,12 +91,20 @@ Wealthsimple, Rippling, Verkada, Anduril, Benchling, Plaid, Brex, Gusto, Mercury
 | 4-7 days | +2 |
 | > 7 days | +0 |
 
+### Co-op Bonus
+
+If the posting explicitly mentions any of: `co-op`, `PEY`, `work-integrated learning`, `cooperative education` → **+5** to score. Note in `ai_reason` (e.g., "Co-op program bonus applied.").
+
 ### Final Score
 
 ```
-final_score = clamp(0, 100, tier_base + location_mod + role_mod + recency_boost)
+# Step 1: Check hard filters (timing + duration). If either fails → score 0, eligible false.
+# Step 2: If hard filters pass, compute score:
+final_score = clamp(0, 100, tier_base + location_mod + role_mod + recency_boost + coop_bonus)
 eligible = final_score >= 65
 ```
+
+A posting is only `eligible = true` if it passes **both** hard filters AND `final_score >= 65`.
 
 ## Scoring Process
 

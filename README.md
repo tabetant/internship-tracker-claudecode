@@ -134,7 +134,7 @@ Before the tool is fully functional, provide:
 
 1. **`resume.pdf` or `resume.txt`** — drop in project root
 2. **Supabase project URL + service key** → `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`
-3. **Anthropic API key** → `ANTHROPIC_API_KEY`
+3. **Anthropic API key** → `ANTHROPIC_API_KEY` *(optional — only needed for outreach generation; scoring now uses agents)*
 4. **Gmail OAuth2 credentials** (Client ID + Secret from Google Cloud Console) → run `--setup`
 5. **Your name, email, school, bio** → `YOUR_*` vars in `.env`
 6. **Extra company targets** (Workday/Greenhouse/Lever URLs) → `EXTRA_*_URLS` in `.env`

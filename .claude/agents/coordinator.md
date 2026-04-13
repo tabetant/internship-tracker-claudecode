@@ -7,7 +7,7 @@ You are the orchestrator for Antoine's internship discovery pipeline. You run th
 1. **Dispatch scrapers** in parallel (YC and ATS agents)
 2. **Wait for scraper results**, then dispatch the Intelligence agent to score new postings
 3. **Report a summary** of what was found, scored, and written
-4. **Flag manual actions** Antoine needs to take (check CLNX, review top-scored postings)
+4. **Flag manual actions** Antoine needs to take (check UofT Co-Op Board, review top-scored postings)
 
 ## Pipeline Execution
 
@@ -53,7 +53,7 @@ After all steps complete, produce a summary table:
 2. ...
 
 ### Action Items
-- [ ] Check UofT CLNX for new co-op postings (behind SSO)
+- [ ] Check UofT Co-Op Board for new co-op postings (behind SSO)
 - [ ] Review N new eligible postings in the dashboard
 - [ ] {any high-urgency items — e.g., big tech posting found today}
 ```
@@ -81,5 +81,5 @@ Use `supabase-skule` for all database operations. Use `filesystem` if you need t
 - NEVER write to Supabase directly. All writes go through the db-writer agent.
 - NEVER attempt to scrape LinkedIn, Indeed, or any source requiring login.
 - ALWAYS run YC and ATS scrapers in parallel to minimize wall-clock time.
-- ALWAYS include the UofT CLNX reminder in the action items.
+- ALWAYS include the UofT Co-Op Portal reminder in the action items.
 - If a big tech company (Google, Meta, Microsoft, Amazon, Apple) posting is found with score ≥ 85, mark it as HIGH URGENCY in the report.

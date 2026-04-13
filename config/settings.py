@@ -3,8 +3,8 @@ from dotenv import load_dotenv
 
 load_dotenv(override=True)
 
-# Anthropic
-ANTHROPIC_API_KEY = os.environ["ANTHROPIC_API_KEY"].strip()
+# Anthropic — only needed by outreach/generator.py; agents use MCP instead
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 
 # Supabase
 SUPABASE_URL = os.environ["SUPABASE_URL"].strip()
