@@ -1,5 +1,10 @@
 """
-Scraper runner — orchestrates all scrapers and persists results to Supabase.
+Scraper runner — CLI entry point for invoking individual scrapers.
+
+NOTE: Pipeline orchestration has moved to the coordinator agent
+(.claude/agents/coordinator.md). This file is kept because agents
+shell out to it as a fallback (e.g. for Workday Playwright scraping):
+    python -m scraper.runner --source workday --dry-run
 
 Usage:
     python -m scraper.runner            # run all scrapers
@@ -9,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from typing import Callable
@@ -57,7 +63,7 @@ def run(sources: list[str] | None = None, dry_run: bool = False) -> dict[str, in
         saved = 0
         for p in postings:
             if dry_run:
-                print(f"[{name}] {p.company} | {p.role} | {p.url}")
+                print(json.dumps(p.to_dict()))
                 saved += 1
             else:
                 try:

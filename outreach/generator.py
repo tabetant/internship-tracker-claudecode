@@ -26,10 +26,16 @@ from db.client import get_eligible_postings, create_application, update_applicat
 from outreach.resume_loader import load_resume_for_posting
 
 logger = logging.getLogger(__name__)
-_client = anthropic.Anthropic(
-    api_key=ANTHROPIC_API_KEY,
-    http_client=httpx.Client(verify=certifi.where()),
-)
+
+# NOTE: This module is the only remaining direct user of the Anthropic SDK.
+# AI scoring/filtering has moved to the intelligence.md agent (uses MCP).
+# Once an outreach agent is created, this file can be deleted entirely.
+_client = None
+if ANTHROPIC_API_KEY:
+    _client = anthropic.Anthropic(
+        api_key=ANTHROPIC_API_KEY,
+        http_client=httpx.Client(verify=certifi.where()),
+    )
 
 _SYSTEM = """\
 You are a career coach helping a university student write outreach messages for internship applications.
@@ -73,6 +79,8 @@ Output a JSON object with exactly these keys:
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10))
 def _generate(posting: dict, resume: str) -> dict:
+    if _client is None:
+        raise RuntimeError("ANTHROPIC_API_KEY not set — cannot generate outreach messages")
     system = _SYSTEM.format(
         name=YOUR_NAME,
         email=YOUR_EMAIL,

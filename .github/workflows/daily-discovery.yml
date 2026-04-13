@@ -36,44 +36,12 @@ jobs:
           pip install -r requirements.txt
           playwright install chromium --with-deps
 
-      - name: Run scrapers
-        env:
-          ANTHROPIC_API_KEY:      ${{ secrets.ANTHROPIC_API_KEY }}
-          SUPABASE_URL:           ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY:   ${{ secrets.SUPABASE_SERVICE_KEY }}
-          YOUR_NAME:              ${{ secrets.YOUR_NAME }}
-          YOUR_EMAIL:             ${{ secrets.YOUR_EMAIL }}
-          YOUR_SCHOOL:            ${{ secrets.YOUR_SCHOOL }}
-          YOUR_PROGRAM:           ${{ secrets.YOUR_PROGRAM }}
-          YOUR_GRAD_YEAR:         ${{ secrets.YOUR_GRAD_YEAR }}
-          YOUR_BIO:               ${{ secrets.YOUR_BIO }}
-          EXTRA_GREENHOUSE_URLS:  ${{ secrets.EXTRA_GREENHOUSE_URLS }}
-          EXTRA_LEVER_URLS:       ${{ secrets.EXTRA_LEVER_URLS }}
-          EXTRA_WORKDAY_URLS:     ${{ secrets.EXTRA_WORKDAY_URLS }}
-        run: |
-          ARGS=""
-          if [ -n "${{ github.event.inputs.sources }}" ]; then
-            ARGS="--source ${{ github.event.inputs.sources }}"
-          fi
-          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
-            ARGS="$ARGS --dry-run"
-          fi
-          python -m scraper.runner $ARGS
-
-      - name: Run AI filter
-        env:
-          ANTHROPIC_API_KEY:    ${{ secrets.ANTHROPIC_API_KEY }}
-          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          YOUR_NAME:            ${{ secrets.YOUR_NAME }}
-          YOUR_SCHOOL:          ${{ secrets.YOUR_SCHOOL }}
-          YOUR_PROGRAM:         ${{ secrets.YOUR_PROGRAM }}
-        run: |
-          DRY=""
-          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
-            DRY="--dry-run"
-          fi
-          python -m filter.ai_filter --limit 200 $DRY
+      # NOTE: scraper.runner has been replaced by the coordinator agent.
+      # Individual Python scrapers (yc.py, greenhouse.py, etc.) are still used
+      # as fallbacks by the agents. This workflow now only runs outreach generation
+      # (the last remaining Python step that uses the Anthropic SDK).
+      # TODO: Replace this workflow with `claude --agent .claude/agents/coordinator.md`
+      #       once GitHub Actions supports Claude Code invocation.
 
       - name: Generate outreach messages
         env:
