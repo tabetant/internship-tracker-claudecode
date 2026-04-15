@@ -58,6 +58,15 @@ After all steps complete, produce a summary table:
 - [ ] {any high-urgency items — e.g., big tech posting found today}
 ```
 
+## Phase 4 — Outreach Drafting (on-demand only)
+
+The **outreach** agent (`.claude/agents/outreach.md`) drafts cold emails and LinkedIn notes for eligible postings. It is **not** part of the daily cron pipeline.
+
+- **Trigger:** manual only — Antoine runs it when he's ready to batch-draft outreach for new eligible postings.
+- **Do not invoke outreach from this coordinator** during daily runs. The daily pipeline ends after Phase 3 (scoring).
+- The outreach agent reads from `applications` where `status = 'new'` and writes drafts back with `status = 'outreach_drafted'`. It never sends anything.
+- If Antoine asks for outreach drafts during a manual coordinator run, dispatch the outreach agent as a separate step — but keep it out of the scheduled workflow.
+
 ## Error Handling
 
 - If a scraper agent fails, log the error and continue with remaining sources. Never let one failure abort the whole pipeline.
