@@ -1,0 +1,3 @@
+INSERT INTO postings (company, role, url, source, location, description, date_posted, status)
+VALUES ('Leadbay', 'Engineering Intern', 'https://www.workatastartup.com/jobs/87018', 'yc', 'San Francisco, CA, US', 'AI-powered B2B lead qualification platform. Full-stack engineering intern role at YC F25 startup. Build smarter crawlers, lead representation models, and engaging UI.', NULL, 'new')
+ON CONFLICT (dedup_key) DO NOTHING;
