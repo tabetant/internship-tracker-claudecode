@@ -30,6 +30,7 @@ type PostingRef = {
   role: string
   url: string | null
   ai_score: number | null
+  location: string | null
 }
 
 export interface ApplicationRow {
@@ -117,7 +118,7 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
         .select(
           `id, posting_id, status, cold_email_subject, cold_email_body, linkedin_note,
            outreach_sent, outreach_date, created_at,
-           postings:posting_id ( id, company, role, url, ai_score )`,
+           postings:posting_id ( id, company, role, url, ai_score, location )`,
         )
         .eq("id", applicationId)
         .single()
@@ -199,6 +200,7 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
               <TableHead className="w-10" />
               <TableHead>Company</TableHead>
               <TableHead>Role</TableHead>
+              <TableHead className="w-40">Location</TableHead>
               <TableHead className="w-24">Score</TableHead>
               <TableHead className="w-48">Status</TableHead>
               <TableHead className="w-40">Created</TableHead>
@@ -208,7 +210,7 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
           <TableBody>
             {filteredRows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="py-12 text-center text-sm text-zinc-500">
+                <TableCell colSpan={8} className="py-12 text-center text-sm text-zinc-500">
                   No applications match this filter.
                 </TableCell>
               </TableRow>
@@ -357,6 +359,9 @@ function ApplicationRowView({
           {posting?.company ?? "—"}
         </TableCell>
         <TableCell className="text-zinc-300">{posting?.role ?? "—"}</TableCell>
+        <TableCell className="max-w-[200px] truncate text-sm text-zinc-400" title={posting?.location ?? undefined}>
+          {posting?.location || "—"}
+        </TableCell>
         <TableCell>
           {posting?.ai_score == null ? (
             <span className="text-xs text-zinc-500">—</span>
@@ -396,7 +401,7 @@ function ApplicationRowView({
       </TableRow>
 
       <tr className="border-b border-zinc-800/60">
-        <td colSpan={7} className="p-0">
+        <td colSpan={8} className="p-0">
           <div
             className={cn(
               "grid overflow-hidden transition-all duration-150 ease-out",
