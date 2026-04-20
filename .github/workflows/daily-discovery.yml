@@ -17,7 +17,7 @@ on:
 
 jobs:
   discover:
-    name: Scrape → Filter → Generate Outreach
+    name: Scrape
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -36,34 +36,24 @@ jobs:
           pip install -r requirements.txt
           playwright install chromium --with-deps
 
-      # NOTE: scraper.runner has been replaced by the coordinator agent.
-      # Individual Python scrapers (yc.py, greenhouse.py, etc.) are still used
-      # as fallbacks by the agents. This workflow now only runs outreach generation
-      # (the last remaining Python step that uses the Anthropic SDK).
-      # TODO: Replace this workflow with `claude --agent .claude/agents/coordinator.md`
-      #       once GitHub Actions supports Claude Code invocation.
-
-      - name: Generate outreach messages
+      - name: Run scrapers
         env:
-          ANTHROPIC_API_KEY:    ${{ secrets.ANTHROPIC_API_KEY }}
           SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          YOUR_NAME:            ${{ secrets.YOUR_NAME }}
-          YOUR_EMAIL:           ${{ secrets.YOUR_EMAIL }}
-          YOUR_SCHOOL:          ${{ secrets.YOUR_SCHOOL }}
-          YOUR_PROGRAM:         ${{ secrets.YOUR_PROGRAM }}
-          YOUR_GRAD_YEAR:       ${{ secrets.YOUR_GRAD_YEAR }}
-          YOUR_BIO:             ${{ secrets.YOUR_BIO }}
         run: |
-          DRY=""
-          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
-            DRY="--dry-run"
+          ARGS=()
+          if [ -n "${{ github.event.inputs.sources }}" ]; then
+            ARGS+=(--source "${{ github.event.inputs.sources }}")
           fi
-          python -m outreach.generator --limit 50 $DRY
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          python -m scraper.runner "${ARGS[@]}"
 
       - name: Summary
         if: always()
         run: |
           echo "## Discovery Run Complete" >> $GITHUB_STEP_SUMMARY
           echo "Date: $(date -u)" >> $GITHUB_STEP_SUMMARY
+          echo "Sources: ${{ github.event.inputs.sources || 'all' }}" >> $GITHUB_STEP_SUMMARY
           echo "Dry run: ${{ github.event.inputs.dry_run || 'false' }}" >> $GITHUB_STEP_SUMMARY
