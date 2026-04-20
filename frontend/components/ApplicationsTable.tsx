@@ -31,6 +31,7 @@ type PostingRef = {
   url: string | null
   ai_score: number | null
   location: string | null
+  eligible: boolean | null
 }
 
 export interface ApplicationRow {
@@ -61,6 +62,13 @@ const FILTER_OPTIONS: Array<{ value: "all" | ApplicationStatus; label: string }>
   { value: "outreach_sent", label: "Sent" },
   { value: "applied", label: "Applied" },
   { value: "rejected", label: "Rejected" },
+]
+
+type SortKey = "newest" | "score"
+
+const SORT_OPTIONS: Array<{ value: SortKey; label: string }> = [
+  { value: "newest", label: "Newest" },
+  { value: "score", label: "Highest score" },
 ]
 
 function formatStatus(status: ApplicationStatus): string {
@@ -100,6 +108,7 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
   const supabase = React.useMemo(() => createClient(), [])
   const [rows, setRows] = React.useState<ApplicationRow[]>(initialRows)
   const [filter, setFilter] = React.useState<"all" | ApplicationStatus>("all")
+  const [sortKey, setSortKey] = React.useState<SortKey>("newest")
   const [expandedId, setExpandedId] = React.useState<string | null>(null)
   const [toasts, setToasts] = React.useState<ToastState[]>([])
 
@@ -118,7 +127,7 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
         .select(
           `id, posting_id, status, cold_email_subject, cold_email_body, linkedin_note,
            outreach_sent, outreach_date, created_at,
-           postings:posting_id ( id, company, role, url, ai_score, location )`,
+           postings:posting_id ( id, company, role, url, ai_score, location, eligible )`,
         )
         .eq("id", applicationId)
         .single()
@@ -151,10 +160,17 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
     [rows, supabase, refetchRow, pushToast],
   )
 
-  const filteredRows = React.useMemo(
-    () => (filter === "all" ? rows : rows.filter((r) => r.status === filter)),
-    [rows, filter],
-  )
+  const visibleRows = React.useMemo(() => {
+    const base = filter === "all" ? rows : rows.filter((r) => r.status === filter)
+    if (sortKey === "score") {
+      return [...base].sort(
+        (a, b) => (b.postings?.ai_score ?? -1) - (a.postings?.ai_score ?? -1),
+      )
+    }
+    return [...base].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+    )
+  }, [rows, filter, sortKey])
 
   const countFor = React.useCallback(
     (value: "all" | ApplicationStatus) =>
@@ -164,8 +180,9 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {FILTER_OPTIONS.map((opt) => {
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {FILTER_OPTIONS.map((opt) => {
           const active = filter === opt.value
           return (
             <button
@@ -191,6 +208,21 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
             </button>
           )
         })}
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <label className="text-xs uppercase tracking-wider text-zinc-500">Sort</label>
+          <Select
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value as SortKey)}
+            className="min-w-[160px]"
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
@@ -208,14 +240,14 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredRows.length === 0 ? (
+            {visibleRows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="py-12 text-center text-sm text-zinc-500">
                   No applications match this filter.
                 </TableCell>
               </TableRow>
             ) : (
-              filteredRows.map((row) => (
+              visibleRows.map((row) => (
                 <ApplicationRowView
                   key={row.id}
                   row={row}
