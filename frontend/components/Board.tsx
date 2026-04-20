@@ -216,7 +216,7 @@ interface RowData {
   location: string
   aiScore: number
   dateFound: string
-  app: Application["applications"] | null
+  app: Application | null
 }
 
 type RawPosting = {
