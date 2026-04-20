@@ -17,6 +17,7 @@ This is a **multi-agent system** powered by Claude Code. Each agent has a single
 | **Scraper (ATS)** | `.claude/agents/scraper-ats.md` | Scrapes Greenhouse, Lever, and Workday portals |
 | **Intelligence** | `.claude/agents/intelligence.md` | Scores and filters postings using Antoine's profile |
 | **DB Writer** | `.claude/agents/db-writer.md` | Validates and writes data to Supabase |
+| **Outreach** | `.claude/agents/outreach.md` | Drafts cold emails and LinkedIn notes for eligible postings (on-demand) |
 
 ### Pipeline Flow
 
