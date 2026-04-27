@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ChevronDown, ChevronRight, ExternalLink, Loader2, Save, Send } from "lucide-react"
+import { ChevronDown, ChevronRight, ExternalLink, Loader2, Save, Send, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Select } from "@/components/ui/select"
@@ -160,6 +160,33 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
     [rows, supabase, refetchRow, pushToast],
   )
 
+  const deleteRow = React.useCallback(
+    async (applicationId: string, postingId: string) => {
+      const snapshot = rows
+      setRows((prev) => prev.filter((r) => r.id !== applicationId))
+
+      const { error: appErr } = await supabase
+        .from("applications")
+        .delete()
+        .eq("id", applicationId)
+      if (appErr) {
+        setRows(snapshot)
+        pushToast(`Failed to delete: ${appErr.message}`)
+        return
+      }
+
+      const { error: postErr } = await supabase
+        .from("postings")
+        .update({ eligible: false, status: "filtered" })
+        .eq("id", postingId)
+      if (postErr) {
+        // application is already gone; surface the partial-failure but don't restore
+        pushToast(`Application deleted, but failed to mark posting ineligible: ${postErr.message}`)
+      }
+    },
+    [rows, supabase, pushToast],
+  )
+
   const visibleRows = React.useMemo(() => {
     const base = filter === "all" ? rows : rows.filter((r) => r.status === filter)
     if (sortKey === "score") {
@@ -236,7 +263,7 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
               <TableHead className="w-24">Score</TableHead>
               <TableHead className="w-48">Status</TableHead>
               <TableHead className="w-40">Created</TableHead>
-              <TableHead className="w-10" />
+              <TableHead className="w-24" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -256,6 +283,7 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
                   onStatusChange={(next) => updateStatus(row.id, next)}
                   onMutated={() => refetchRow(row.id)}
                   onError={pushToast}
+                  onDelete={() => deleteRow(row.id, row.posting_id)}
                   supabase={supabase}
                   setRowLocal={(updater) =>
                     setRows((prev) => prev.map((r) => (r.id === row.id ? updater(r) : r)))
@@ -288,6 +316,7 @@ interface ApplicationRowViewProps {
   onStatusChange: (next: ApplicationStatus) => Promise<void> | void
   onMutated: () => Promise<void> | void
   onError: (message: string) => void
+  onDelete: () => Promise<void> | void
   supabase: ReturnType<typeof createClient>
   setRowLocal: (updater: (row: ApplicationRow) => ApplicationRow) => void
 }
@@ -299,6 +328,7 @@ function ApplicationRowView({
   onStatusChange,
   onMutated,
   onError,
+  onDelete,
   supabase,
   setRowLocal,
 }: ApplicationRowViewProps) {
@@ -309,6 +339,17 @@ function ApplicationRowView({
   const [savingDrafts, setSavingDrafts] = React.useState(false)
   const [markingSent, setMarkingSent] = React.useState(false)
   const [sentSuccess, setSentSuccess] = React.useState(false)
+  const [deleting, setDeleting] = React.useState(false)
+
+  const handleDelete = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const label = posting ? `${posting.company} — ${posting.role}` : "this posting"
+    const ok = window.confirm(`Delete ${label}? This will hide it from the dashboard permanently.`)
+    if (!ok) return
+    setDeleting(true)
+    await onDelete()
+    // local state is removed by parent; no need to clear `deleting` if unmounted
+  }
 
   React.useEffect(() => {
     setSubject(row.cold_email_subject ?? "")
@@ -416,19 +457,35 @@ function ApplicationRowView({
         <TableCell className="text-xs text-zinc-400 whitespace-nowrap">
           {formatDate(row.created_at)}
         </TableCell>
-        <TableCell className="w-10 text-right" onClick={(e) => e.stopPropagation()}>
-          {posting?.url ? (
-            <a
-              href={posting.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-white"
-              aria-label="Open posting"
-              title={posting.url}
+        <TableCell className="w-24 text-right" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-end gap-1">
+            {posting?.url ? (
+              <a
+                href={posting.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                aria-label="Open posting"
+                title={posting.url}
+              >
+                <ExternalLink className="h-4 w-4" />
+              </a>
+            ) : null}
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={deleting}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-md text-zinc-400 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50"
+              aria-label="Delete posting"
+              title="Delete posting"
             >
-              <ExternalLink className="h-4 w-4" />
-            </a>
-          ) : null}
+              {deleting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+            </button>
+          </div>
         </TableCell>
       </TableRow>
 
