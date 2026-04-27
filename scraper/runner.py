@@ -30,15 +30,29 @@ SOURCES: dict[str, Callable[[], list[RawPosting]]] = {}
 def _register():
     """Import scrapers lazily so missing deps don't crash unrelated sources."""
     global SOURCES
-    from scraper import linkedin, indeed, greenhouse, lever, workday, yc, clnx
+    from scraper import (
+        linkedin, indeed, greenhouse, lever, workday, yc, clnx,
+        github_md, apple, google, microsoft_careers, meta, pwc, deloitte, ey,
+    )
     SOURCES = {
-        "linkedin":   linkedin.scrape,
-        "indeed":     indeed.scrape,
-        "greenhouse": greenhouse.scrape,
-        "lever":      lever.scrape,
-        "workday":    workday.scrape,
-        "yc":         yc.scrape,
-        "clnx":       clnx.scrape,
+        # Existing aggregators
+        "linkedin":          linkedin.scrape,
+        "indeed":            indeed.scrape,
+        "greenhouse":        greenhouse.scrape,
+        "lever":              lever.scrape,
+        "workday":            workday.scrape,
+        "yc":                  yc.scrape,
+        "clnx":                clnx.scrape,
+        # Curated GitHub awesome-list (non-priority)
+        "github_md":           github_md.scrape,
+        # Priority bespoke portals
+        "apple":               apple.scrape,
+        "google":              google.scrape,
+        "microsoft_careers":   microsoft_careers.scrape,
+        "meta":                meta.scrape,
+        "pwc":                 pwc.scrape,
+        "deloitte":            deloitte.scrape,
+        "ey":                  ey.scrape,
     }
 
 

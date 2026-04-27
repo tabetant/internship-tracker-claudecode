@@ -40,6 +40,11 @@ EXTRA_WORKDAY_URLS = _parse_urls("EXTRA_WORKDAY_URLS")
 EXTRA_GREENHOUSE_URLS = _parse_urls("EXTRA_GREENHOUSE_URLS")
 EXTRA_LEVER_URLS = _parse_urls("EXTRA_LEVER_URLS")
 
+# Resend email notifier (priority-source matches) — optional
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+NOTIFY_FROM_EMAIL = os.getenv("NOTIFY_FROM_EMAIL", "").strip()
+NOTIFY_TO_EMAIL = os.getenv("NOTIFY_TO_EMAIL", "").strip() or YOUR_EMAIL
+
 # Target roles / dates
 TARGET_ROLES = ["software engineer", "software developer", "swe", "technical consultant",
                 "technical consulting", "full stack", "backend", "frontend", "data engineer"]

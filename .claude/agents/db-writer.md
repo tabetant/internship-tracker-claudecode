@@ -27,10 +27,11 @@ Called by the coordinator after scraper agents return data.
 | company | Required, non-empty, max 200 chars |
 | role | Required, non-empty, max 300 chars |
 | url | Required, must start with `http://` or `https://` |
-| source | Required, must be one of: `yc`, `greenhouse`, `lever`, `workday` |
+| source | Required, must be one of: `yc`, `greenhouse`, `lever`, `workday`, `github_md`, `apple`, `google`, `microsoft_careers`, `meta`, `pwc`, `deloitte`, `ey` |
 | location | Optional, max 200 chars |
 | description | Optional, max 3000 chars (truncate if longer, don't reject) |
 | date_posted | Optional, must be valid ISO date (YYYY-MM-DD) if present |
+| priority_source | Optional boolean, defaults to false. Pass through unchanged from the scraper. |
 
 **Normalization before insert:**
 1. **Company name:** Strip legal suffixes (Inc, Corp, LLC, Ltd, Co, PLC, GmbH, S.A., Pty). Collapse whitespace.
@@ -39,8 +40,8 @@ Called by the coordinator after scraper agents return data.
 
 **SQL template:**
 ```sql
-INSERT INTO postings (company, role, url, source, location, description, date_posted, status)
-VALUES ($1, $2, $3, $4, $5, $6, $7, 'new')
+INSERT INTO postings (company, role, url, source, location, description, date_posted, priority_source, status)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'new')
 ON CONFLICT (dedup_key) DO NOTHING;
 ```
 

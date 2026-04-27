@@ -105,16 +105,27 @@ Wealthsimple, Rippling, Verkada, Anduril, Benchling, Plaid, Brex, Gusto, Mercury
 
 If the posting explicitly mentions any of: `co-op`, `PEY`, `work-integrated learning`, `cooperative education` → **+5** to score. Note in `ai_reason` (e.g., "Co-op program bonus applied.").
 
+### Priority Source Boost
+
+If `posting.priority_source = true`, add **+20** to the score (capped at 100) AFTER all other modifiers. Priority postings come from Antoine's hand-picked portals:
+- Apple, Microsoft, Google, Meta, OpenAI, Anthropic, PwC, Deloitte, EY
+
+Hard filters still apply first — a Master's-only Apple posting is still rejected by the Education filter even though the source is priority.
+
+When the boost applies, prepend `[PRIORITY SOURCE]` to `ai_reason` (e.g., `"[PRIORITY SOURCE] Tier S (OpenAI) + Toronto + SWE Intern. Apply within 24hrs."`).
+
 ### Final Score
 
 ```
-# Step 1: Check hard filters (timing + duration). If either fails → score 0, eligible false.
+# Step 1: Check hard filters (timing + duration + education). If any fails → score 0, eligible false.
 # Step 2: If hard filters pass, compute score:
-final_score = clamp(0, 100, tier_base + location_mod + role_mod + recency_boost + coop_bonus)
+base = tier_base + location_mod + role_mod + recency_boost + coop_bonus
+priority_bonus = 20 if posting.priority_source else 0
+final_score = clamp(0, 100, base + priority_bonus)
 eligible = final_score >= 65
 ```
 
-A posting is only `eligible = true` if it passes **both** hard filters AND `final_score >= 65`.
+A posting is only `eligible = true` if it passes **all** hard filters AND `final_score >= 65`.
 
 ## Scoring Process
 
@@ -122,10 +133,11 @@ A posting is only `eligible = true` if it passes **both** hard filters AND `fina
 
 Use the Supabase MCP to query:
 ```sql
-SELECT id, company, role, url, source, location, description, date_posted, date_found
+SELECT id, company, role, url, source, location, description,
+       date_posted, date_found, priority_source
 FROM postings
 WHERE status = 'new' AND ai_score IS NULL
-ORDER BY created_at DESC
+ORDER BY priority_source DESC, created_at DESC
 LIMIT 100;
 ```
 
@@ -140,7 +152,21 @@ For each posting, evaluate:
 5. **Compute final score** — sum the components, clamp to 0-100
 6. **Write a one-line reason** — mention the company tier, location, and any key factor
 
-### Step 3: Return Scores
+### Step 3: Notify on priority matches
+
+After the db-writer has persisted the scores, fire the Resend digest notifier
+to email Antoine about any newly-eligible priority postings:
+
+```bash
+python -m notify.resend
+```
+
+This script is idempotent — it inserts a row in `priority_notifications` for
+every posting it sends, so re-running won't double-notify. If RESEND_API_KEY,
+NOTIFY_FROM_EMAIL, or NOTIFY_TO_EMAIL aren't set, it logs a warning and
+no-ops; that's expected when running outside Antoine's local environment.
+
+### Step 4: Return Scores
 
 Return a JSON array of score objects to be passed to the db-writer:
 

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ChevronDown, ChevronRight, ExternalLink, Loader2, Save, Send, Trash2 } from "lucide-react"
+import { ChevronDown, ChevronRight, ExternalLink, Loader2, Save, Send, Star, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Select } from "@/components/ui/select"
@@ -32,6 +32,7 @@ type PostingRef = {
   ai_score: number | null
   location: string | null
   eligible: boolean | null
+  priority_source: boolean | null
 }
 
 export interface ApplicationRow {
@@ -127,7 +128,7 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
         .select(
           `id, posting_id, status, cold_email_subject, cold_email_body, linkedin_note,
            outreach_sent, outreach_date, created_at,
-           postings:posting_id ( id, company, role, url, ai_score, location, eligible )`,
+           postings:posting_id ( id, company, role, url, ai_score, location, eligible, priority_source )`,
         )
         .eq("id", applicationId)
         .single()
@@ -189,14 +190,19 @@ export function ApplicationsTable({ initialRows }: { initialRows: ApplicationRow
 
   const visibleRows = React.useMemo(() => {
     const base = filter === "all" ? rows : rows.filter((r) => r.status === filter)
-    if (sortKey === "score") {
-      return [...base].sort(
-        (a, b) => (b.postings?.ai_score ?? -1) - (a.postings?.ai_score ?? -1),
-      )
-    }
-    return [...base].sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-    )
+    const cmpSecondary =
+      sortKey === "score"
+        ? (a: ApplicationRow, b: ApplicationRow) =>
+            (b.postings?.ai_score ?? -1) - (a.postings?.ai_score ?? -1)
+        : (a: ApplicationRow, b: ApplicationRow) =>
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    // Priority postings are always pinned above non-priority, regardless of sort key.
+    return [...base].sort((a, b) => {
+      const ap = a.postings?.priority_source ? 1 : 0
+      const bp = b.postings?.priority_source ? 1 : 0
+      if (ap !== bp) return bp - ap
+      return cmpSecondary(a, b)
+    })
   }, [rows, filter, sortKey])
 
   const countFor = React.useCallback(
@@ -429,7 +435,18 @@ function ApplicationRowView({
           )}
         </TableCell>
         <TableCell className="font-medium text-zinc-100">
-          {posting?.company ?? "—"}
+          <div className="flex items-center gap-2">
+            {posting?.priority_source ? (
+              <span
+                className="inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300"
+                title="Priority source"
+              >
+                <Star className="h-3 w-3 fill-amber-300" />
+                Priority
+              </span>
+            ) : null}
+            <span>{posting?.company ?? "—"}</span>
+          </div>
         </TableCell>
         <TableCell className="text-zinc-300">{posting?.role ?? "—"}</TableCell>
         <TableCell className="max-w-[200px] truncate text-sm text-zinc-400" title={posting?.location ?? undefined}>
