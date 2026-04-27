@@ -12,7 +12,7 @@ export default async function DashboardPage() {
     .select(
       `id, posting_id, status, cold_email_subject, cold_email_body, linkedin_note,
        outreach_sent, outreach_date, created_at,
-       postings:posting_id!inner ( id, company, role, url, ai_score, location, eligible )`,
+       postings:posting_id!inner ( id, company, role, url, ai_score, location, eligible, priority_source )`,
     )
     .eq("postings.eligible", true)
     .order("created_at", { ascending: false })
