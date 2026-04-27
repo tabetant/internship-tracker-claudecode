@@ -16,6 +16,7 @@ import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from scraper.base import RawPosting, random_delay, clean_text
+from scraper.sources import is_priority_greenhouse
 from config.settings import EXTRA_GREENHOUSE_URLS
 
 logger = logging.getLogger(__name__)
@@ -55,7 +56,7 @@ def _is_relevant(job: dict) -> bool:
     return bool(INTERN_KEYWORDS.search(title))
 
 
-def _parse_job(job: dict, company: str) -> RawPosting:
+def _parse_job(job: dict, company: str, priority: bool = False) -> RawPosting:
     # location is either a plain string or a dict with a "name" key
     loc_raw = job.get("location", "")
     if isinstance(loc_raw, dict):
@@ -75,6 +76,7 @@ def _parse_job(job: dict, company: str) -> RawPosting:
         source="greenhouse",
         location=clean_text(str(location)),
         description=content,
+        priority_source=priority,
     )
 
 
@@ -102,9 +104,10 @@ def scrape() -> list[RawPosting]:
             elif isinstance(co, str) and co:
                 company = co
 
+        priority = is_priority_greenhouse(slug)
         relevant = [j for j in jobs if _is_relevant(j)]
         for job in relevant:
-            results.append(_parse_job(job, company))
+            results.append(_parse_job(job, company, priority=priority))
 
         logger.debug("Greenhouse: %s → %d/%d relevant", slug, len(relevant), len(jobs))
         random_delay(0.3, 1.0)

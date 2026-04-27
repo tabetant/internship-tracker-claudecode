@@ -19,6 +19,7 @@ from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeo
 from bs4 import BeautifulSoup
 
 from scraper.base import RawPosting, random_delay, clean_text
+from scraper.sources import is_priority_workday
 from config.settings import EXTRA_WORKDAY_URLS
 
 logger = logging.getLogger(__name__)
@@ -46,6 +47,7 @@ INTERN_KEYWORDS = re.compile(
 def _extract_jobs_from_workday_page(page, base_url: str) -> list[RawPosting]:
     """Navigate a Workday careers page, search intern, and extract results."""
     results: list[RawPosting] = []
+    priority = is_priority_workday(base_url)
 
     try:
         page.goto(base_url, wait_until="networkidle", timeout=45_000)
@@ -96,6 +98,7 @@ def _extract_jobs_from_workday_page(page, base_url: str) -> list[RawPosting]:
                         url=href,
                         source="workday",
                         location=location,
+                        priority_source=priority,
                     ))
             except Exception as exc:
                 logger.debug("Workday card parse error: %s", exc)
