@@ -38,6 +38,16 @@ When rejecting, set `ai_score = 0`, `eligible = false`, `status = 'filtered'`, a
 
 When rejecting, set `ai_score = 0`, `eligible = false`, `status = 'filtered'`, and `ai_reason = "Rejected: duration {X} outside 4-16 month range."`
 
+### Education Level Filter
+
+Antoine is an undergraduate (2nd year, graduating 2028). Reject any posting that requires a graduate degree.
+
+- **Reject** if the posting requires or targets **Master's**, **MS**, **MSc**, **M.Eng**, **MBA**, **PhD**, **Ph.D.**, or **doctoral** candidates — including phrases like "Master's degree required", "pursuing a PhD", "graduate students only", "MS/PhD in …".
+- **Keep** if the posting says "Bachelor's or Master's" (undergrads still qualify), or lists a graduate degree as merely "preferred" / "nice to have" while a Bachelor's is acceptable.
+- **Keep** if education level is unspecified (assume undergrad-eligible).
+
+When rejecting, set `ai_score = 0`, `eligible = false`, `status = 'filtered'`, and `ai_reason = "Rejected: requires graduate degree ({Master's|PhD|etc.}) — Antoine is an undergrad."`
+
 ## Scoring Rubric
 
 ### Company Tier (base score modifier)
