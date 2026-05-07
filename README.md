@@ -1,149 +1,122 @@
-# Internship Discovery & Outreach Tool
+# Internship Tracker — Multi-Agent Discovery System
 
-Automated pipeline: scrape → AI filter → personalized outreach → application tracking.
+> **Status:** Frozen (May 7, 2026). Active development moved to [`internship-tracker`](https://github.com/tabetant/internship-tracker). See [`FROZEN.md`](./FROZEN.md).
 
-**Target**: SWE / technical consulting co-ops starting Summer or Winter 2027, Toronto + remote + US.
+A daily-running multi-agent system that scrapes 18+ portals, scores every posting against my profile, drafts outreach in my voice, and emails me a digest of priority matches. Built on [Claude Code](https://docs.claude.com/en/docs/claude-code) subagents with MCP servers for tool access, scheduled via macOS `launchd`.
 
----
+**Last working state:** 239 applications discovered, scored, and drafted end-to-end.
+
+![Review dashboard showing 239 scored applications](docs/dashboard.png)
+
+## Why this exists
+
+LinkedIn and Indeed block scrapers. UofT's CLNx is behind SSO. The remaining surface area — YC Work at a Startup, Greenhouse and Lever boards, Workday tenants, Apple/Google/Meta/Microsoft early-career portals, the big 4 consulting firms, plus a community-maintained GitHub list of Canadian tech internships — is fragmented across 18+ sources, each with its own quirks.
+
+Manually checking these every morning is the kind of work that should be a script. But the scoring step (is this role a fit, is this company worth applying to, is this urgent) genuinely requires reasoning. So this isn't a scraper, it's a pipeline: deterministic Python for the scraping and database work, Claude as a tool for the parts that need judgment.
 
 ## Architecture
 
+```mermaid
+flowchart TB
+    cron["launchd<br/>(daily 8am ET)"] --> coord[coordinator]
+
+    coord -->|parallel dispatch| sYC[scraper-yc]
+    coord -->|parallel dispatch| sATS[scraper-ats]
+    coord -->|parallel dispatch| sPRI[scraper-priority]
+
+    sYC --> dbw[db-writer]
+    sATS --> dbw
+    sPRI --> dbw
+
+    dbw -->|upsert postings| pg[(Supabase<br/>postings)]
+
+    coord --> intel[intelligence]
+    intel -->|score & filter| dbw
+    intel -.->|priority match| resend[Resend<br/>digest email]
+
+    coord -.manual trigger.-> outr[outreach]
+    outr -->|draft cold email + LinkedIn| pg2[(Supabase<br/>applications)]
+
+    pg2 --> ui[Next.js<br/>review dashboard]
+    pg --> ui
+
+    style coord fill:#1e40af,color:#fff
+    style intel fill:#7c3aed,color:#fff
+    style outr fill:#7c3aed,color:#fff
+    style dbw fill:#059669,color:#fff
+    style cron fill:#dc2626,color:#fff
 ```
-scraper/     Playwright + BS4 scrapers (LinkedIn, Indeed, Greenhouse, Lever, Workday, YC, CLNx)
-filter/      Claude-powered eligibility scoring
-db/          Supabase (Postgres) client + schema migration
-outreach/    Claude message generation + Gmail API sender + form auto-filler
-tracker/     Rich CLI to view/update application status
-.github/     Daily scrape+filter+generate cron + weekly report cron
+
+Seven Claude Code subagents, each with a single responsibility, defined as Markdown files in `.claude/agents/`. The coordinator is the only agent that orchestrates others; every other agent does one job.
+
+## Agents
+
+| Agent | Responsibility |
+|---|---|
+| **coordinator** | Dispatches scrapers in parallel, hands raw postings to db-writer, invokes intelligence to score new rows, generates the daily report. |
+| **scraper-yc** | Scrapes Y Combinator's Work at a Startup. Filters server-side by role, client-side by intern-keyword regex. |
+| **scraper-ats** | Hits Greenhouse and Lever public JSON APIs (35+ companies), shells out to Playwright for 11 Workday tenants. |
+| **scraper-priority** | The 7 hand-picked priority portals (Apple, Microsoft Phenom, Google, Meta, PwC, Deloitte, EY) plus the `negarprh/Canadian-Tech-Internships-2026` community list. Tags everything with `priority_source: true` for the +20 score boost. |
+| **intelligence** | Scores every new posting 0–100 against my profile. Tier-based base score (S/A/B/C), modifiers for location, role fit, recency, co-op programs, and priority sources. Hard filters for timing, duration, and education level. |
+| **db-writer** | Single gateway for all Supabase writes. Validates and normalizes every row (strips legal suffixes, UTM params, HTML), inserts one row at a time so a single bad row never aborts a batch. Idempotent via `ON CONFLICT (dedup_key) DO NOTHING`. |
+| **outreach** | On-demand only. Drafts a cold email and LinkedIn note for every eligible posting, written in my voice with rules around tone and banned phrases. Never sends; writes drafts to the applications table for manual review. |
+
+Full agent specifications live in [`.claude/agents/`](./.claude/agents/).
+
+## Stack
+
+- **Orchestration:** Claude Code (Sonnet) with subagent dispatch
+- **Tool access:** MCP — Supabase MCP server for DB ops, Filesystem MCP for local files
+- **Scrapers:** Python 3.11, Playwright (headless Chromium), `httpx` for JSON APIs
+- **Database:** Supabase (Postgres) with row-level dedup via generated columns
+- **Notifications:** Resend (priority-match digest email)
+- **Frontend:** Next.js 14 review dashboard, localhost-only
+- **Scheduling:** macOS `launchd` plist, daily 8am ET
+
+## Daily run
+
+1. **08:00 ET** — `launchd` fires `claude --agent .claude/agents/coordinator.md --dangerously-skip-permissions`
+2. **08:00–08:03** — coordinator dispatches the three scraper agents in parallel
+3. **08:03–08:08** — scrapers return raw postings; db-writer upserts with idempotent dedup
+4. **08:08–08:12** — intelligence scores all `status='new'` rows, writes back via db-writer
+5. **08:12** — Resend digest fires if any priority-source postings hit `eligible=true`
+6. **08:13** — coordinator emits a summary report (sources, counts, top postings, action items)
+
+Outreach drafting is **not** part of the daily run. I trigger it manually when I want to batch-draft for new eligible postings.
+
+## Design decisions worth calling out
+
+**Single-writer pattern.** Only `db-writer` writes to Supabase. Every other agent returns data, never inserts. This means schema validation and dedup rules live in exactly one place, and one agent failing mid-run can't leave the DB in an inconsistent state.
+
+**Priority-source flag, not a separate table.** Priority portals (Apple, Google, etc.) get a boolean column on the same `postings` table, which lets the intelligence agent apply a +20 score boost uniformly and lets the dashboard pin them with one query. Splitting them into a second table would have made joins ugly for marginal gain.
+
+**Hard filters before scoring.** Timing (Summer 2027), duration (4–16 months), and education (no Master's-only roles) are pass/fail gates evaluated before the LLM sees the posting. Saves tokens, prevents the model from rationalizing an ineligible posting into eligibility.
+
+**Idempotency everywhere.** Re-running the daily pipeline mid-day produces zero duplicates. The Resend notifier writes to a `priority_notifications` table to avoid double-emails on the same posting.
+
+**LinkedIn and Indeed are excluded by design.** Both bot-block aggressively. The coordinator instead reminds me to check UofT's CLNx (SSO-protected) manually in the daily report.
+
+## Repo layout
+
 ```
+.claude/agents/         # 7 agent definitions (the system itself)
+scraper/                # Python scraping modules called by ATS and priority agents
+notify/                 # Resend digest notifier
+frontend/               # Next.js review dashboard (localhost only)
+supabase/migrations/    # Schema, generated columns, indexes
+.github/workflows/      # GitHub Actions (deprecated, replaced by launchd)
+```
+
+## What I'd do differently in v2
+
+This is the rationale for the [production rewrite](https://github.com/tabetant/internship-tracker):
+
+- **Replace Claude Code as the runtime.** Calling `claude` from cron works but couples the system to a CLI tool meant for interactive use. The production version uses the Anthropic SDK directly so the orchestrator can be containerized, deployed, and observed properly.
+- **Move off my laptop.** `launchd` is fine for a personal tool but the system should run when my laptop is closed. AWS Fargate + EventBridge.
+- **Infra as code.** Terraform-managed everything. The current setup is a `.plist` file and a Supabase project I configured by clicking around.
+
+The agent design itself — the single-writer pattern, the hard filters, the priority-source flag, the on-demand outreach split — all carries forward unchanged.
 
 ---
 
-## Setup
-
-### 1. Install dependencies
-
-```bash
-pip install -r requirements.txt
-playwright install chromium
-```
-
-### 2. Configure environment
-
-```bash
-cp .env.example .env
-# Fill in all values — see sections below
-```
-
-### 3. Set up Supabase
-
-See [`db/README.md`](db/README.md). Run `db/migrations/001_initial_schema.sql` in the SQL editor.
-
-### 4. Add your resume
-
-Place `resume.pdf` or `resume.txt` in the project root. Claude uses it to personalize outreach.
-
-### 5. Gmail OAuth2 (one-time)
-
-```bash
-python -m outreach.gmail_sender --setup
-# Authorizes in browser → prints GMAIL_REFRESH_TOKEN → add to .env
-```
-
-### 6. CLNx login (one-time, optional)
-
-```bash
-python -m scraper.clnx --login
-# Opens browser → log in manually → session saved to .clnx_session.json
-```
-
-### 7. GitHub Actions secrets
-
-Add every key from `.env.example` as a **repository secret** in GitHub → Settings → Secrets.
-
----
-
-## Running manually
-
-```bash
-# 1. Scrape all sources
-python -m scraper.runner
-
-# Scrape specific sources only
-python -m scraper.runner --source greenhouse,lever,yc
-
-# Dry run (no DB writes)
-python -m scraper.runner --dry-run
-
-# 2. AI filter
-python -m filter.ai_filter --limit 200
-
-# 3. Generate outreach messages
-python -m outreach.generator --limit 50
-
-# 4. Send emails (up to daily limit)
-python -m outreach.gmail_sender
-
-# 4b. Auto-fill a specific application form
-python -m outreach.form_filler --url https://boards.greenhouse.io/company/jobs/123
-```
-
----
-
-## Tracker CLI
-
-```bash
-# Show all applications
-python -m tracker.cli list
-
-# Filter by stage
-python -m tracker.cli list --status phone_screen
-
-# Show eligible postings not yet applied to
-python -m tracker.cli list --eligible
-
-# Update application stage (use short 8-char ID prefix)
-python -m tracker.cli update abc12345 phone_screen
-python -m tracker.cli update abc12345 rejected --response "automated rejection"
-
-# Applications needing follow-up (>7 days, no response)
-python -m tracker.cli followup
-
-# Pipeline summary stats
-python -m tracker.cli stats
-```
-
-**Valid stages**: `applied` → `phone_screen` → `technical` → `final` → `offer` / `rejected` / `withdrawn`
-
----
-
-## Automated schedule (GitHub Actions)
-
-| Workflow | Schedule | What it does |
-|---|---|---|
-| `daily-discovery.yml` | Daily 7 AM EST | scrape → filter → generate outreach |
-| `weekly-report.yml` | Monday 8 AM EST | stats + follow-up reminders in GH summary |
-
-Trigger manually from **Actions → workflow → Run workflow**.
-
----
-
-## What I need from you
-
-Before the tool is fully functional, provide:
-
-1. **`resume.pdf` or `resume.txt`** — drop in project root
-2. **Supabase project URL + service key** → `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`
-3. **Anthropic API key** → `ANTHROPIC_API_KEY` *(optional — only needed for outreach generation; scoring now uses agents)*
-4. **Gmail OAuth2 credentials** (Client ID + Secret from Google Cloud Console) → run `--setup`
-5. **Your name, email, school, bio** → `YOUR_*` vars in `.env`
-6. **Extra company targets** (Workday/Greenhouse/Lever URLs) → `EXTRA_*_URLS` in `.env`
-
----
-
-## Notes
-
-- LinkedIn scraping uses public job search pages (no login). If LinkedIn blocks the IP, reduce frequency or add a proxy.
-- CLNx requires a one-time manual login; the session cookie lasts ~8 hours. Re-run `--login` when it expires.
-- Gmail sending is capped at `GMAIL_DAILY_LIMIT` (default 20) emails/day tracked in Supabase.
-- The form filler opens a **visible browser** and pauses before submitting — you review before anything is sent.
+Built by [Antoine Tabet](https://github.com/tabetant) over April–May 2026.
